@@ -371,6 +371,18 @@ describe("JmapMailboxAdapter", () => {
     expect((await a.readThread({ thread_id: m.threadId })).messages[0]!.body).toBe("plain version");
   });
 
+  // Some mail programs save a draft with its text only in the HTML part, next to an empty text part.
+  it("reads the HTML part when the text part is empty or only white space", async () => {
+    fake.addMailbox(A);
+    const a = await adapterFor(A);
+    for (const body of ["", " \r\n\t\n", "\u200B\u00A0"]) {
+      const m = fake.addMessage(A, { body, html: "<p>Hi Nick,</p><p>written in the HTML part</p>" });
+      const message = (await a.readThread({ thread_id: m.threadId })).messages[0]!;
+      expect(message.body).toBe("Hi Nick,\nwritten in the HTML part");
+      expect(message.body_truncated).toBe(false);
+    }
+  });
+
   it("answers not_found for another mailbox's message, thread and folder ids", async () => {
     const a = await adapterFor(A);
     const b = fake.addMessage(B, { subject: "secret" });

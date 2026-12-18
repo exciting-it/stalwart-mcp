@@ -310,22 +310,40 @@ export function toSummary(e: z.infer<typeof JmapEmailSummary>): MailSummary {
   };
 }
 
+/** The fetched text of the parts of one body list, each part as text, in the server's order. */
+function partsText(
+  parts: z.infer<typeof JmapEmailFull>["textBody"],
+  values: NonNullable<z.infer<typeof JmapEmailFull>["bodyValues"]>,
+): { raw: string; truncated: boolean } {
+  const texts: string[] = [];
+  let truncated = false;
+  for (const part of parts ?? []) {
+    const type = part.type.toLowerCase();
+    const value = part.partId == null ? undefined : values[part.partId];
+    if (!value || (type !== "text/plain" && type !== "text/html")) continue;
+    const text = type === "text/html" ? htmlToText(value.value) : value.value;
+    if (text.trim() === "") continue;
+    texts.push(text);
+    truncated ||= value.isTruncated === true;
+  }
+  return { raw: texts.join("\n\n"), truncated };
+}
+
 /**
- * The one place a body becomes text: the text/plain part if there is one, otherwise the HTML
- * part through `htmlToText`; both always through `cleanText`, because `htmlToText` alone keeps
- * bidi, zero-width and control characters.
+ * The one place a body becomes text: every text part of `textBody`, in order (a message can hold
+ * several, around an inline file), an HTML part among them through `htmlToText`. When that
+ * leaves nothing to read, the same over `htmlBody`: some mail programs save a draft with its
+ * text only in the HTML part, next to an empty text part. Always through `cleanText`, because
+ * `htmlToText` alone keeps bidi, zero-width and control characters.
  */
 export function bodyText(e: z.infer<typeof JmapEmailFull>): { text: string; truncated: boolean } {
   const values = e.bodyValues ?? {};
-  const parts = [...(e.textBody ?? []), ...(e.htmlBody ?? [])];
-  const plain = parts.find((p) => p.type === "text/plain" && p.partId != null && values[p.partId]);
-  const html = parts.find((p) => p.type === "text/html" && p.partId != null && values[p.partId]);
-  const chosen = plain ?? html;
-  const value = chosen?.partId == null ? undefined : values[chosen.partId];
-  if (!chosen || !value) return { text: "", truncated: false };
-  const raw = chosen === plain ? value.value : htmlToText(value.value);
-  const cleaned = cleanText(raw, MAIL_LIMITS.bodyChars);
-  return { text: cleaned.text, truncated: cleaned.truncated || value.isTruncated === true };
+  for (const parts of [e.textBody, e.htmlBody]) {
+    const { raw, truncated } = partsText(parts, values);
+    const cleaned = cleanText(raw, MAIL_LIMITS.bodyChars);
+    if (cleaned.text.trim() !== "") return { text: cleaned.text, truncated: cleaned.truncated || truncated };
+  }
+  return { text: "", truncated: false };
 }
 
 export function toThreadMessage(e: z.infer<typeof JmapEmailFull>): ThreadMessage {
