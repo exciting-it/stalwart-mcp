@@ -114,11 +114,25 @@ function linkTarget(rawHref: string): string | null {
 export function htmlToText(html: string): string {
   const out: string[] = [];
   let link: { href: string; outStart: number } | null = null;
+  // Whether the line being written holds anything but spaces yet.
+  let lineHasText = false;
 
+  const text = (raw: string) => {
+    const decoded = decodeEntities(raw.replace(/[ \t\r\n\f]+/g, " "));
+    out.push(decoded);
+    if (decoded.trim() !== "") lineHasText = true;
+  };
+  const newline = () => {
+    out.push("\n");
+    lineHasText = false;
+  };
   const closeLink = () => {
     if (!link) return;
-    const text = out.slice(link.outStart).join("").trim();
-    if (text !== link.href) out.push(text === "" ? `<${link.href}>` : ` <${link.href}>`);
+    const shown = out.slice(link.outStart).join("").trim();
+    if (shown !== link.href) {
+      out.push(shown === "" ? `<${link.href}>` : ` <${link.href}>`);
+      lineHasText = true;
+    }
     link = null;
   };
 
@@ -127,7 +141,7 @@ export function htmlToText(html: string): string {
     if (html.charAt(i) !== "<") {
       const next = html.indexOf("<", i);
       const end = next === -1 ? html.length : next;
-      out.push(decodeEntities(html.slice(i, end).replace(/[ \t\r\n\f]+/g, " ")));
+      text(html.slice(i, end));
       i = end;
       continue;
     }
@@ -146,7 +160,7 @@ export function htmlToText(html: string): string {
       // A bare "<" is text; take everything up to the next "<" in one step.
       const next = html.indexOf("<", i + 1);
       const end = next === -1 ? html.length : next;
-      out.push(decodeEntities(html.slice(i, end).replace(/[ \t\r\n\f]+/g, " ")));
+      text(html.slice(i, end));
       i = end;
       continue;
     }
@@ -162,15 +176,18 @@ export function htmlToText(html: string): string {
       if (closeTag === null) break;
       i = closeTag.end;
     } else if (tag.name === "br") {
-      out.push("\n");
+      newline();
     } else if (tag.name === "a") {
       closeLink();
       if (!tag.closing) {
         const href = tag.href === null ? null : linkTarget(tag.href);
         if (href !== null) link = { href, outStart: out.length };
       }
-    } else if (tag.closing && BLOCK_TAGS.has(tag.name)) {
-      out.push("\n");
+    } else if (BLOCK_TAGS.has(tag.name)) {
+      // A block ends its line. It also starts one, but only after text on the same line (mail
+      // programs write the first line bare and each further line as a block): blocks in a row
+      // stay one line each, with no blank line between them.
+      if (tag.closing || lineHasText) newline();
     } else if (!tag.closing && (tag.name === "td" || tag.name === "th")) {
       // A cell starts apart from the one before it; the tidying below drops the space at a line's start.
       out.push(" ");

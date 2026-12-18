@@ -107,6 +107,27 @@ describe("parseTag reads attribute names as HTML does", () => {
 });
 
 describe("htmlToText: tables", () => {
+  // Mail programs write the first line bare and every further line as a block of its own.
+  it("starts a new line where a block opens after text on the same line", () => {
+    expect(htmlToText("Hey Nick,<div>Thank you very much.</div><div>Best,</div><div>Jason</div>")).toBe(
+      "Hey Nick,\nThank you very much.\nBest,\nJason",
+    );
+    expect(htmlToText("Intro:<ul><li>one</li><li>two</li></ul>")).toBe("Intro:\none\ntwo");
+    expect(htmlToText("<div>outer<div>inner</div></div>")).toBe("outer\ninner");
+    expect(htmlToText('see <a href="https://x.example/">here</a><p>next</p>')).toBe("see here <https://x.example/>\nnext");
+    expect(htmlToText("above<hr>below")).toBe("above\nbelow");
+    expect(htmlToText("a<blockquote>quoted</blockquote>b")).toBe("a\nquoted\nb");
+  });
+
+  it("adds no line where a block opens at the start of a line", () => {
+    // Blocks in a row stay one line each, with no blank line between them, as before.
+    expect(htmlToText("<p>a</p><p>b</p>")).toBe("a\nb");
+    expect(htmlToText("<p>a</p> \n <div>b</div>&nbsp;<div>c</div>")).toBe("a\nb\nc");
+    expect(htmlToText("a<br><div>b</div>")).toBe("a\nb");
+    // An inline element opens no line.
+    expect(htmlToText("Hey <b>Nick</b>,<span> thanks</span>")).toBe("Hey Nick, thanks");
+  });
+
   it("keeps the cells of a row apart and puts each row on its own line", () => {
     const table = "<table><tr><th>Name</th><th>City</th></tr><tr><td>Ada</td><td>London</td></tr></table>";
     expect(htmlToText(table)).toBe("Name City\nAda London");
