@@ -221,6 +221,20 @@ after the request left), it is counted and an identical send is refused for the 
 Event writes that make the mail server send invitations, updates or answers use the same rows
 (see below; an answer keeps its row only while its outcome is open).
 
+Submission records: every send leaves an `EmailSubmission` record on the server, and the connector
+never destroys one. Stalwart counts these records per account and refuses a new submission with
+`overQuota` ("There are too many email submissions") once the account holds `Email.maxSubmissions`
+of them (500 by default; per account `quotas.maxEmailSubmissions`; source v1.3.1
+`crates/jmap/src/submission/set.rs`, lines 104 to 135). It also removes them by itself: the nightly
+account purge deletes every record whose send time is older than
+`DataRetention.expungeSubmissionsAfter` (`crates/email/src/message/delete.rs`, `purge_account` and
+`purge_email_submissions`; run on `DataRetention.expungeSchedule`). On our server that is 3 days,
+every night at 00:00 UTC (read 2026-12-20, and the purge task is in that night's log). With at
+most 50 sends a day the connector alone leaves fewer than 200 records at any time, so it needs no
+cleanup of its own and gets none. This rests on the server's setting: with
+`expungeSubmissionsAfter` unset the records would add up to the limit. A refusal for that reason
+is a definite one (`send_failed`; the draft stays and nothing was sent), never `send_unconfirmed`.
+
 ### Formatted mail (HTML)
 
 `send_mail` and `create_draft` take an optional `html` next to `body`; at least one of them is
