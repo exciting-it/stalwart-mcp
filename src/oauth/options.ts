@@ -8,6 +8,7 @@ import {
 import { MAIL_LIMITS } from "../mail";
 import { connectorName } from "../config";
 import type { Env } from "../env";
+import { MCP_PATH } from "./short-address";
 
 /** Never dispatched to: `getOAuthApi` only returns helpers, it does not serve requests. */
 const INERT = { fetch: async (): Promise<Response> => new Response(null, { status: 404 }) };
@@ -27,7 +28,7 @@ export function baseOAuthOptions(
     refreshTokenIdleTTL: MAIL_LIMITS.refreshIdleSeconds,
     scopesSupported: ["mail"],
     clientIdMetadataDocumentEnabled: true,
-    resourceMetadata: { resource: `${origin}/mcp`, resource_name: connectorName() },
+    resourceMetadata: { resource: `${origin}${MCP_PATH}`, resource_name: connectorName() },
     // The code only: the description and the request can carry tokens or client input.
     onError: ({ code }) => {
       console.error("oauth_error", code);
@@ -37,7 +38,7 @@ export function baseOAuthOptions(
 
 export function oauthApi(env: Env, origin: string): OAuthHelpers {
   return getOAuthApi(
-    { ...baseOAuthOptions(origin), apiRoute: "/mcp", apiHandler: INERT, defaultHandler: INERT },
+    { ...baseOAuthOptions(origin), apiRoute: MCP_PATH, apiHandler: INERT, defaultHandler: INERT },
     env,
   );
 }

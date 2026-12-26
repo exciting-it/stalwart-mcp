@@ -73,6 +73,11 @@ AI tool ◄──(5) on Allow: the worker's own access/refresh token
 - Toward AI tools: `@cloudflare/workers-oauth-provider` (grants in KV, tokens stored as hashes),
   PKCE required, dynamic client registration and Client ID Metadata Documents enabled because
   AI tools register themselves. Tokens are bound to this server's resource URL.
+- The resource is `<origin>/mcp`, and `<origin>` alone is a second name for it
+  (`src/oauth/short-address.ts`). Users leave `/mcp` out, and without this the sign-in succeeds
+  and every request after it fails. The short name is translated around the OAuth layer, which
+  keeps one resource and one token audience. It has a metadata document of its own, because an
+  AI tool refuses one that names a different address than the one it was given.
 - Step 2 shows a page of the worker before the sign-in, because users land on a sign-in page
   they may never have seen. It says where the sign-in happens and which login is meant, and
   links there. It deliberately has no login form of its own: the worker must never see a

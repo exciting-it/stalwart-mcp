@@ -6,12 +6,13 @@ import { handleApprove } from "./oauth/approve";
 import { handleAuthorize } from "./oauth/authorize";
 import { handleCallback } from "./oauth/callback";
 import { baseOAuthOptions, oauthApi } from "./oauth/options";
+import { MCP_PATH, serveBothAddresses } from "./oauth/short-address";
 import { configProblem, publicOrigin } from "./policy/environment";
 import { toolDeps } from "./tools/deps";
 
 export { MailboxVault } from "./vault/mailbox-vault";
 
-/** The unauthenticated endpoints and their per-address limiter. `/mcp` is limited per mailbox in the vault. */
+/** The unauthenticated endpoints and their per-address limiter. `/mcp` and `/` are limited per mailbox in the vault. */
 const LIMITER_BY_PATH: Record<string, "AUTH_RATE_LIMITER" | "REGISTER_RATE_LIMITER" | "TOKEN_RATE_LIMITER"> = {
   "/authorize": "AUTH_RATE_LIMITER",
   "/callback": "AUTH_RATE_LIMITER",
@@ -58,7 +59,7 @@ function providerFor(origin: string): OAuthProvider<Env> {
   if (!provider) {
     provider = new OAuthProvider<Env>({
       ...baseOAuthOptions(origin),
-      apiRoute: "/mcp",
+      apiRoute: MCP_PATH,
       apiHandler: createMcpHandler((env) => toolDeps(env, origin), origin),
       defaultHandler: defaultHandlerFor(origin),
     });
@@ -81,7 +82,7 @@ export default {
     const origin = publicOrigin(env, request.url);
     if (new URL(request.url).origin !== origin) return new Response("Not found", { status: 404 });
     if (await rateLimited(request, env)) return new Response("Too many requests", { status: 429 });
-    return providerFor(origin).fetch(request, env, ctx);
+    return serveBothAddresses(request, origin, (r) => providerFor(origin).fetch(r, env, ctx));
   },
 
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {

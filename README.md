@@ -209,6 +209,9 @@ access to it, a Cloudflare account, and [Bun](https://bun.sh).
 7. Check that the Durable Object migration `v1` was applied (the `MailboxVault` class exists
    with SQLite storage), then work through the live checks below with a test mailbox.
 
+The address users enter in their AI tool is `<PUBLIC_ORIGIN>`, or `<PUBLIC_ORIGIN>/mcp`: both
+name the same connector, and a connection made with one keeps working.
+
 ### Trying it first
 
 Few people run a second mail server, so a trial usually talks to the real one. For that, set
