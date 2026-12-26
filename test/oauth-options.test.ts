@@ -106,7 +106,8 @@ describe("grantDirectory", () => {
 describe("provider accepts the lifetimes", () => {
   it("a grant expires 30 days after the code exchange, and each refresh moves that to 30 days after it", async () => {
     const DAY = 86_400;
-    let nowMs = Date.UTC(2026, 10, 25, 12);
+    // The real time in whole seconds: KV refuses an expiry in its own past, so a fixed date fails once it is over.
+    let nowMs = Math.floor(Date.now() / 1000) * 1000;
     vi.spyOn(Date, "now").mockImplementation(() => nowMs);
     const api = oauthApi(env, ORIGIN);
     const client = await api.createClient({ redirectUris: [REDIRECT], tokenEndpointAuthMethod: "none" });
